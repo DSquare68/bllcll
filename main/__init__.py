@@ -2,22 +2,45 @@ import tkinter as tk
 from tkinter import messagebox
 import matplotlib.pyplot as plt
 import numpy as np
+from _socket import if_indextoname
 
-def simulate_motion(px, py, vx, vy, steps=50, dt=0.1):
-    x_vals = [px]
-    y_vals = [py]
-
+def simulate_motion(pxA, pyA, vxA, vyA,rA,mA,pxB, pyB, vxB, vyB,rB,mB, steps=50, dt=0.1):
+    x_valsA = [pxA]
+    y_valsA = [pyA]
+    x_valsB = [pxB]
+    y_valsB = [pyB]
+    M = mA + mB
+    d = np.linalg.norm(pxA - pxB)**2
     for _ in range(steps):
-        px += vx * dt
-        py += vy * dt
-        x_vals.append(px)
-        y_vals.append(py)
+        pxA += vxA * dt
+        pyA += vyA * dt
+        x_valsA.append(pxA)
+        y_valsA.append(pyA)
+        pxB += vxB * dt
+        pyB += vyB * dt
+        x_valsB.append(pxB)
+        y_valsB.append(pyB)
+        if np.hypot(pxA - pxB, pyA - pyB) < (rA+rB):  # Simple collision detection   
+            posA = np.array([pxA, pyA])
+            posB = np.array([pxB, pyB])
+            velA = np.array([vxA, vyA])
+            velB = np.array([vxB, vyB])
+            normal = posA - posB
+            normal = normal / np.linalg.norm(normal)
+            vA_n = np.dot(velA, normal)
+            vB_n = np.dot(velB, normal)
+            # Elastic collision (e=1)
+            vA_n_new = (vA_n * (mA - mB) + 2 * mB * vB_n) / (mA + mB)
+            vB_n_new = (vB_n * (mB - mA) + 2 * mA * vA_n) / (mA + mB)
+            velA = velA + (vA_n_new - vA_n) * normal
+            velB = velB + (vB_n_new - vB_n) * normal
+            vxA, vyA = velA
+            vxB, vyB = velB 
 
-    return x_vals, y_vals
+    return x_valsA, y_valsA, x_valsB, y_valsB
 
-def generate_plot(pxA, pyA, vxA, vyA,pxB, pyB, vxB, vyB, steps, dt):
-    x_valsA, y_valsA = simulate_motion(pxA, pyA, vxA, vyA, steps, dt)
-    x_valsB, y_valsB = simulate_motion(pxB, pyB, vxB, vyB, steps, dt)
+def generate_plot(pxA, pyA, vxA, vyA,rA,mA,pxB, pyB, vxB, vyB,rB,mB, steps, dt):
+    x_valsA, y_valsA, x_valsB, y_valsB = simulate_motion(pxA, pyA, vxA, vyA,rA,mA,pxB, pyB, vxB, vyB,rB,mB, steps, dt)
     plt.plot(x_valsA, y_valsA, marker="o", label="Object A")
     plt.plot(x_valsB, y_valsB, marker="o", label="Object B")
     plt.xlabel("X Position")
@@ -30,21 +53,22 @@ def generate_plot(pxA, pyA, vxA, vyA,pxB, pyB, vxB, vyB, steps, dt):
 
 def run_app():
     def on_submit():
-        try:
-            pxA = float(entry_pxA.get())
-            pyA = float(entry_pyA.get())
-            vxA = float(entry_vxA.get())
-            vyA = float(entry_vyA.get())
-            pxB = float(entry_pxB.get())
-            pyB = float(entry_pyB.get())
-            vxB = float(entry_vxB.get())
-            vyB = float(entry_vyB.get())
-            steps = int(entry_steps.get())
-            dt = float(entry_dt.get())
+        pxA = float(entry_pxA.get())
+        pyA = float(entry_pyA.get())
+        vxA = float(entry_vxA.get())
+        vyA = float(entry_vyA.get())
+        rA = float(entry_rA.get())
+        mA = float(entry_mA.get())
+        pxB = float(entry_pxB.get())
+        pyB = float(entry_pyB.get())
+        vxB = float(entry_vxB.get())
+        vyB = float(entry_vyB.get())
+        rB = float(entry_rB.get())
+        mB = float(entry_mB.get())
+        steps = int(entry_steps.get())
+        dt = float(entry_dt.get())
 
-            generate_plot(pxA, pyA, vxA, vyA,pxB, pyB, vxB, vyB, steps, dt)
-        except ValueError:
-            messagebox.showerror("Error", "Please enter valid numeric values")
+        generate_plot(pxA, pyA, vxA, vyA,rA,mA,pxB, pyB, vxB, vyB,rB,mB, steps, dt)
 
     root = tk.Tk()
     root.title("2D Motion Simulator")
@@ -59,20 +83,19 @@ def run_app():
 
     tk.Label(root, text="Velocity X of A").grid(row=2, column=0)
     entry_vxA = tk.Entry(root)
-    entry_vxA.grid(row=2, column
-                   =1)
+    entry_vxA.grid(row=2, column=1)
 
     tk.Label(root, text="Velocity Y of A").grid(row=3, column=0)
     entry_vyA = tk.Entry(root)
     entry_vyA.grid(row=3, column=1)
     
-    tk.Label(root, text="Radious Y of A").grid(row=3, column=0)
-    entry_vyA = tk.Entry(root)
-    entry_vyA.grid(row=3, column=1)
+    tk.Label(root, text="Radious Y of A").grid(row=4, column=0)
+    entry_rA = tk.Entry(root)
+    entry_rA.grid(row=4, column=1)
     
-    tk.Label(root, text="Velocity Y of A").grid(row=3, column=0)
-    entry_vyA = tk.Entry(root)
-    entry_vyA.grid(row=3, column=1)
+    tk.Label(root, text="Mass of A").grid(row=5, column=0)
+    entry_mA = tk.Entry(root)
+    entry_mA.grid(row=5, column=1)
     
     tk.Label(root, text="Initial X Position on B").grid(row=0, column=2)
     entry_pxB = tk.Entry(root)
@@ -90,30 +113,30 @@ def run_app():
     entry_vyB = tk.Entry(root)
     entry_vyB.grid(row=3, column=3)
     
-    tk.Label(root, text="Velocity Y of A").grid(row=3, column=0)
-    entry_vyA = tk.Entry(root)
-    entry_vyA.grid(row=3, column=1)
+    tk.Label(root, text="Radious Y of B").grid(row=4, column=2)
+    entry_rB = tk.Entry(root)
+    entry_rB.grid(row=4, column=3)
     
-    tk.Label(root, text="Velocity Y of A").grid(row=3, column=0)
-    entry_vyA = tk.Entry(root)
-    entry_vyA.grid(row=3, column=1)
+    tk.Label(root, text="Mass Y of A").grid(row=5, column=2)
+    entry_mB = tk.Entry(root)
+    entry_mB.grid(row=5, column=3)
     
-    tk.Label(root, text="Velocity Y of A").grid(row=3, column=0)
-    entry_vyA = tk.Entry(root)
-    entry_vyA.grid(row=3, column=1)
+    tk.Label(root, text="Elasticity").grid(row=6, column=0)
+    entry_e = tk.Entry(root)
+    entry_e.grid(row=6, column=1)
 
-    tk.Label(root, text="Steps").grid(row=4, column=0)
+    tk.Label(root, text="Steps").grid(row=7, column=0)
     entry_steps = tk.Entry(root)
     entry_steps.insert(0, "50")
-    entry_steps.grid(row=4, column=1)
+    entry_steps.grid(row=7, column=1)
 
-    tk.Label(root, text="Time Step dt").grid(row=5, column=0)
+    tk.Label(root, text="Time Step dt").grid(row=8, column=0)
     entry_dt = tk.Entry(root)
     entry_dt.insert(0, "0.1")
-    entry_dt.grid(row=5, column=1)
+    entry_dt.grid(row=7, column=1)
 
     submit_btn = tk.Button(root, text="Generate Plot", command=on_submit)
-    submit_btn.grid(row=6, column=0, columnspan=2)
+    submit_btn.grid(row=9, column=1, columnspan=2)
 
     root.mainloop()
 
